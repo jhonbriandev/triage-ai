@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.db.models import Q
 
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -66,3 +67,17 @@ class SuggestionAi(models.Model):
 
     def __str__(self):
         return f'Sugerencia IA - Ticket {self.ticket_id}'
+
+class Resolution(models.Model):
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="resolutions")
+    author = models.ForeignKey(User, on_delete= models.PROTECT, related_name="resolutions")
+    content = models.TextField(max_length=400)
+    is_final = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        constraints =[models.UniqueConstraint(fields = ["ticket"], condition=Q(is_final=True), name = "unique_resolution")]
+                
+    def __str__(self):
+        if self.is_final: 
+            return f"Nota {'final' if self.is_final else 'parcial'} del ticket #{self.ticket_id}"

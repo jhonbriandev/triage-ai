@@ -2,7 +2,7 @@ import factory
 from factory.django import DjangoModelFactory
 from django.contrib.auth.models import User
 from users.models import Profile
-from tickets.models import Category, Ticket, Commentary
+from tickets.models import Category, Ticket, Commentary, Resolution
 
 
 class UserFactory(DjangoModelFactory):
@@ -67,3 +67,15 @@ class CommentaryFactory(DjangoModelFactory):
     ticket = factory.SubFactory(TicketFactory)
     author = factory.SubFactory(UserFactory)
     text = factory.Faker('paragraph', locale='es_ES')
+    
+class ResolutionFactory(DjangoModelFactory):
+    class Meta:
+        model = Resolution
+        
+    ticket = factory.SubFactory(TicketFactory)
+    author = factory.SubFactory(UserFactory)
+    content = factory.Faker('paragraph', locale='es_ES')
+    # Para probar false
+    #is_final = False
+    # Para probar True
+    is_final = True

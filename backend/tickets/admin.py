@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Ticket, Category, SuggestionAi, Commentary
+from .models import Ticket, Category, SuggestionAi, Commentary, Resolution
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -23,3 +23,5 @@ class CommentaryAdmin(admin.ModelAdmin):
 @admin.register(SuggestionAi)
 class SuggestionAiAdmin(admin.ModelAdmin):
     list_display = ['ticket','suggestion_category','suggestion_priority','generated_summary','suggestion_answer','generation_date','updated_at']
+
+admin.site.register(Resolution)

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Category, Ticket, Commentary, SuggestionAi
+from .models import Category, Ticket, Commentary, SuggestionAi, Resolution
 from django.contrib.auth import get_user_model
 
 # ============================================================
@@ -231,3 +231,13 @@ class SuggestionAiSerializer(serializers.ModelSerializer):
         # pero el cliente no puede modificarlos.
 
         read_only_fields = fields
+
+# ===========================================================
+# RESOLUTION
+# ============================================================
+
+class ResolutionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Resolution
+        fields = ["id","ticket","author","content","is_final"]
+        read_only_fields = ["id","author"]

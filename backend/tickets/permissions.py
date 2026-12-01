@@ -189,3 +189,18 @@ class PermissionAssignTicket(permissions.BasePermission):
 #                    asignado       propio
 #                                   │
 #                               solo lectura
+
+class PermissionNoteResolution(permissions.BasePermission):
+    def has_permission(self, request, view):
+        role = request.user.profile.role
+        if role == "admin":
+            return True
+        if role == "agent":
+            return True
+        return False
+    
+    def has_object_permission(self, request, view, obj):
+        role = request.user.profile.role
+        if role == "admin":
+            return True
+        return False

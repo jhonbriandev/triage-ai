@@ -1,11 +1,15 @@
+from django.db import IntegrityError, transaction
+from django.urls import reverse
 import pytest
 from django.db.models import ProtectedError
-from tickets.models import Commentary
+from tickets.models import Commentary, Resolution
 from tickets.tests.factories import (
     CategoryFactory,
+    ResolutionFactory,
     TicketFactory,
     CommentaryFactory,
     AgentFactory,
+    UserFactory
 )
 
 
@@ -80,3 +84,33 @@ class TestCommentary:
 
         # Comprobamos que ya no existe ningún comentario asociado al ticket.
         assert Commentary.objects.filter(ticket_id=ticket_id).count() == 0
+
+@pytest.mark.django_db
+class TestResolution:
+    @pytest.fixture(autouse=True)
+    def setUp(self):
+        self.user = UserFactory()
+        self.category = CategoryFactory()
+        self.ticket = TicketFactory(category=self.category)
+        self.resolution = ResolutionFactory(
+            ticket=self.ticket,
+            author=self.user
+        )
+        # Usado para el primer test
+        # self.resolution2 = ResolutionFactory(
+        #             ticket=self.ticket,
+        #             author=self.user
+        #         )
+        
+    def test_twice_resolution_without_is_final_true_saved(self):
+        assert Resolution.objects.filter().count() == 2
+        
+    def test_twice_resolution_with_is_final_true_is_incorrect(self):
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                    ResolutionFactory(ticket=self.ticket,
+                                    author=self.user,
+                                    is_final=True)
+        
+        
+        

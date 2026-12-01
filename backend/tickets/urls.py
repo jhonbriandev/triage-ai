@@ -1,10 +1,11 @@
 from rest_framework.routers import DefaultRouter
-from .views import CategoryViewSet, TicketViewSet, CommentaryViewSet
+from .views import CategoryViewSet, TicketViewSet, CommentaryViewSet, ResolutionViewSet
 
 router = DefaultRouter()
 router.register('categories', CategoryViewSet, basename = 'categoria')
 router.register('tickets', TicketViewSet, basename = 'ticket')
 router.register('commentaries', CommentaryViewSet, basename = 'comentario')
+router.register('resolutions', ResolutionViewSet, basename = 'resolucion')
  
 urlpatterns = router.urls
 

@@ -5,9 +5,9 @@ from django.db.models import Count
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from tickets.rules import has_critical_keywords
-from .models import Category, Ticket, Commentary, SuggestionAi
-from .serializers import CategorySerializer, TicketSerializer, CommentarySerializer, AgentSerializer
-from .permissions import PermissionCategory, PermissionTicket, PermissionCommentary, PermissionAssignTicket
+from .models import Category, Ticket, Commentary, SuggestionAi, Resolution
+from .serializers import CategorySerializer, TicketSerializer, CommentarySerializer, AgentSerializer, ResolutionSerializer
+from .permissions import PermissionCategory, PermissionTicket, PermissionCommentary, PermissionAssignTicket,PermissionNoteResolution
 from .services import generate_suggestion_ai, ErrorGenerationAI
 from django.contrib.auth import get_user_model
 
@@ -188,3 +188,11 @@ class CommentaryViewSet(viewsets.ModelViewSet):
         if not can_comment:
             raise PermissionDenied('No puedes comentar en un ticket que no es tuyo.')
         serializer.save(author = user)
+        
+class ResolutionViewSet(viewsets.ModelViewSet):
+    serializer_class = ResolutionSerializer
+    permission_classes = [PermissionNoteResolution]
+    queryset = Resolution.objects.all().select_related("ticket").select_related("author")
+    
+    def perform_create(self, serializer):
+        serializer.save(author = self.request.user)
