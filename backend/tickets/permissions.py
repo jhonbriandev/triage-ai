@@ -1,5 +1,7 @@
 from rest_framework import permissions
 
+from tickets.models import Resolution
+
 
 class PermissionTicket(permissions.BasePermission):
     """
@@ -192,15 +194,34 @@ class PermissionAssignTicket(permissions.BasePermission):
 
 class PermissionNoteResolution(permissions.BasePermission):
     def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        # Tienen la oportunidad de ingresar a ver y crear instancias
         role = request.user.profile.role
         if role == "admin":
+            if view.action == 'create':
+                ticket_id = request.data.get('ticket')
+                if Resolution.objects.filter(ticket_id=ticket_id, is_final=True).exists():
+                    return False  # ya hay nota final: no se crea nada más
             return True
+        
         if role == "agent":
+            if view.action == 'create':
+                ticket_id = request.data.get('ticket')
+                if Resolution.objects.filter(ticket_id=ticket_id, is_final=True).exists():
+                    return False  # ya hay nota final: no se crea nada más
             return True
+        
         return False
     
     def has_object_permission(self, request, view, obj):
+        # Tiene la oportunidad de eliminar o editar la instancia
+        # Edición: el admin edita cualquiera; el agente solo las suyas
+        
+        if request.method in permissions.SAFE_METHODS:
+            return True
         role = request.user.profile.role
         if role == "admin":
             return True
-        return False
+        return role == 'agent' and obj.ticket.assigned_agent_id == request.user.id
+        

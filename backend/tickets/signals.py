@@ -4,6 +4,9 @@ from .models import Ticket, Resolution
 
 @receiver(post_save, sender=Resolution)
 def assigned_status_after_resolution(sender, instance, created, **kwargs):
-    if created:
+    # Para que el estado se actualice automaticamente a resuelto
+    # Debe haberse creado la instancia resolution y ademas esta ingresar un valor
+    # is final en true, si pasa el false, no cambiamos el estado
+    if created and instance.is_final:
         instance.ticket.status = Ticket.Status.RESUELTO
         instance.ticket.save(update_fields=["status"])

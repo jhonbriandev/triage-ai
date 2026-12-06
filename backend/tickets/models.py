@@ -35,6 +35,7 @@ class Ticket(models.Model):
     priority = models.CharField(max_length=20, choices=Priority.choices, default= Priority.MEDIA)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    
     class Meta:
         ordering = ['-created_at']
 
@@ -77,7 +78,6 @@ class Resolution(models.Model):
     
     class Meta:
         constraints =[models.UniqueConstraint(fields = ["ticket"], condition=Q(is_final=True), name = "unique_resolution")]
-                
+        
     def __str__(self):
-        if self.is_final: 
-            return f"Nota {'final' if self.is_final else 'parcial'} del ticket #{self.ticket_id}"
+        return f"Nota {'final' if self.is_final else 'parcial'} del ticket #{self.ticket_id}"

@@ -53,7 +53,7 @@ class CategoryFactory(DjangoModelFactory):
 class TicketFactory(DjangoModelFactory):
     class Meta:
         model = Ticket
-
+    assigned_agent = factory.SubFactory(AgentFactory)
     title = factory.Faker('sentence', nb_words=6, locale='es_ES')
     description = factory.Faker('paragraph', locale='es_ES')
     category = factory.SubFactory(CategoryFactory)
@@ -78,4 +78,4 @@ class ResolutionFactory(DjangoModelFactory):
     # Para probar false
     #is_final = False
     # Para probar True
-    is_final = True
+    is_final = False

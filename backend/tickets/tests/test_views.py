@@ -6,13 +6,14 @@ from unittest.mock import patch, MagicMock
 
 from rest_framework.test import APIClient
 
-from tickets.models import Ticket, SuggestionAi
+from tickets.models import Ticket, SuggestionAi, Resolution
 from tickets.tests.factories import (
     CategoryFactory,
     TicketFactory,
     AgentFactory,
     UserFactory,
     AdminFactory,
+    ResolutionFactory
 )
 
 
@@ -410,3 +411,63 @@ class TestCreateTicket:
         assert response.data['priority'] == 'media'
         assert response.data['status'] == 'abierto'
 
+@pytest.mark.django_db
+class TestResolutionCreation:
+    
+    def test_agent_can_create_non_final_resolution(self, api_client):
+        agent = AgentFactory()
+        ticket = TicketFactory()
+        api_client.force_authenticate(user = agent)
+        response = api_client.post('/api/resolutions/'
+                    ,{"ticket":ticket.id, "content":"Prueba para notas no finales","is_final": False}
+                    ,format='json')
+        assert response.status_code == 201
+        
+    def test_no_one_can_create_resolution_after_final_exists(self,api_client):
+        agent = AgentFactory()
+        ticket = TicketFactory()
+        # Creando una instancia de resolucion que compartira el mismo ticket que el proximo
+        # y ademas tendra como isfinal True, por lo tanto ya no deberia admitir mas resoluciones
+        resolution = ResolutionFactory(author = agent, ticket = ticket, is_final=True)
+        api_client.force_authenticate(user = agent)
+        response = api_client.post('/api/resolutions/'
+                                    ,{"ticket":ticket.id, "content":"Segunda nota despues de una nota final"
+                                    ,"is_final":False}
+                                    ,format="json")
+        
+        assert response.status_code == 403
+        # Para probar que la instancia resolution haya sido creada por el agente esperado
+        # assert Resolution.objects.filter(
+        #     ticket=ticket,
+        #     author=agent,
+        #     is_final=True
+        #     ).exists()
+        
+        
+    def test_agent_can_edit_his_own_resolution(self,api_client):
+        agent = AgentFactory()
+        # Estamos asignando el agente de manera manual, porque aun no tenemos una automatizacion
+        # Asi que esta linea hace que el test se cumpla
+        ticket = TicketFactory(assigned_agent = agent)
+        resolution = ResolutionFactory(author = agent, ticket = ticket)
+        api_client.force_authenticate(user = agent)
+        response = api_client.patch(f'/api/resolutions/{resolution.id}/'
+                                    ,{"ticket":ticket.id, "content": "Resolucion del agente editada por el mismo"}
+                                    ,format = "json")
+        assert response.status_code == 200
+        
+    def test_agent_cannot_edit_others_resolution(self,api_client):
+        # Creamos dos agentes
+        agent = AgentFactory()
+        other_agent = AgentFactory()
+        # Creamos el ticket a nombre del primer agente
+        ticket = TicketFactory(assigned_agent = agent)
+        # Asimismo su nota resolutiva pertenece al primer agente
+        resolution = ResolutionFactory( author = agent, ticket = ticket)
+        # Pero se logea el segundo agente que quiere alterar el contenido
+        api_client.force_authenticate(user = other_agent)
+        response = api_client.patch(f'/api/resolutions/{resolution.id}/'
+                                     ,{"ticket":ticket.id, "content":"Soy otro agente, voy a editar algo que no me pertenece"}
+                                     ,format="json")
+        assert response.status_code == 403
+        
