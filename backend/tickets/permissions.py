@@ -194,34 +194,35 @@ class PermissionAssignTicket(permissions.BasePermission):
 
 class PermissionNoteResolution(permissions.BasePermission):
     def has_permission(self, request, view):
+        user = request.user
+        # Si el usuario no esta autenticado retornamos False
+        if not user.is_authenticated:
+            return False                       # anónimo → 401
+        # Si el usuario autenticado desea realizar una lectura retornamos True
         if request.method in permissions.SAFE_METHODS:
-            return True
-        # Tienen la oportunidad de ingresar a ver y crear instancias
-        role = request.user.profile.role
-        if role == "admin":
-            if view.action == 'create':
-                ticket_id = request.data.get('ticket')
-                if Resolution.objects.filter(ticket_id=ticket_id, is_final=True).exists():
-                    return False  # ya hay nota final: no se crea nada más
-            return True
-        
-        if role == "agent":
-            if view.action == 'create':
-                ticket_id = request.data.get('ticket')
-                if Resolution.objects.filter(ticket_id=ticket_id, is_final=True).exists():
-                    return False  # ya hay nota final: no se crea nada más
-            return True
-        
-        return False
-    
+            return True                        # get_queryset decide QUÉ ve cada rol
+        # Si el usuario autenticado no desea leer sino intentar
+        # realizar un metodo POST,PUT, PATCH y DELETE vamos a obtener la comparacion
+        # El rol del usuario deberia de pertenecer a la tupla 
+        # que contiene agent o admin, si es asi retorna TRUE
+        return user.profile.role in ("agent", "admin")
+
     def has_object_permission(self, request, view, obj):
-        # Tiene la oportunidad de eliminar o editar la instancia
-        # Edición: el admin edita cualquiera; el agente solo las suyas
-        
+        # Si el usuario autenticado desea realizar una operación de lectura,
+        # retornamos True. La consulta ya fue delimitada por get_queryset().
         if request.method in permissions.SAFE_METHODS:
             return True
+        # Si el usuario autenticado dueño de la instancia desea eliminar 
+        # retorna False(incluso Admin no puede eliminar)
+        if request.method == "DELETE" and obj.is_final:
+            return False                       # el cierre oficial no se borra
         role = request.user.profile.role
+        # Si el usuario es administrador, puede realizar operaciones
+        # de escritura sobre cualquier instancia que haya superado
+        # previamente las restricciones de get_queryset().
         if role == "admin":
             return True
-        return role == 'agent' and obj.ticket.assigned_agent_id == request.user.id
-        
+        # Si el usuario es agente, solo puede modificar la instancia
+        # cuando sea el autor de esa instancia.
+        # En cualquier otro caso, retornamos False.
+        return role == "agent" and obj.author_id == request.user.id

@@ -7,6 +7,6 @@ def assigned_status_after_resolution(sender, instance, created, **kwargs):
     # Para que el estado se actualice automaticamente a resuelto
     # Debe haberse creado la instancia resolution y ademas esta ingresar un valor
     # is final en true, si pasa el false, no cambiamos el estado
-    if created and instance.is_final:
+    if  instance.is_final and instance.ticket.status in (Ticket.Status.ABIERTO, Ticket.Status.EN_PROGRESO):
         instance.ticket.status = Ticket.Status.RESUELTO
         instance.ticket.save(update_fields=["status"])

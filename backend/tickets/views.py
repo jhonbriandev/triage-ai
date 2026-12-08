@@ -8,6 +8,7 @@ from tickets.rules import has_critical_keywords
 from .models import Category, Ticket, Commentary, SuggestionAi, Resolution
 from .serializers import CategorySerializer, TicketSerializer, CommentarySerializer, AgentSerializer, ResolutionSerializer
 from .permissions import PermissionCategory, PermissionTicket, PermissionCommentary, PermissionAssignTicket,PermissionNoteResolution
+from rest_framework.permissions import IsAuthenticated
 from .services import generate_suggestion_ai, ErrorGenerationAI
 from django.contrib.auth import get_user_model
 
@@ -191,8 +192,50 @@ class CommentaryViewSet(viewsets.ModelViewSet):
         
 class ResolutionViewSet(viewsets.ModelViewSet):
     serializer_class = ResolutionSerializer
-    permission_classes = [PermissionNoteResolution]
-    queryset = Resolution.objects.all().select_related("ticket").select_related("author")
+    permission_classes = [PermissionNoteResolution,IsAuthenticated]
     
     def perform_create(self, serializer):
-        serializer.save(author = self.request.user)
+        # Obtenemos el ticket de la petición validada.
+        ticket = serializer.validated_data['ticket']
+
+        # Comprobamos si el ticket ya tiene una resolución final.
+        has_final_resolution = Resolution.objects.filter(
+            ticket=ticket,
+            is_final=True
+        ).exists()
+
+        # Obtenemos el usuario autenticado y su rol.
+        user = self.request.user
+        role = user.profile.role
+
+        # Admin: siempre permitido. Agente: debe estar asignado y no estar resuelto.
+        can_submit_resolution = (
+            role == 'admin'
+            or (
+                role == 'agent'
+                and ticket.assigned_agent_id == user.id
+                and not has_final_resolution
+            )
+        )
+
+        # Denegamos la operación si no cumple los permisos.
+        if not can_submit_resolution:
+            raise PermissionDenied(
+                'No puedes escribir una nota resolutiva en este ticket, '
+                'porque no eres un agente asignado o ya fue resuelto.'
+            )
+
+        # Guardamos la nota asignando al usuario autenticado como autor.
+        serializer.save(author=user)
+        
+    def get_queryset(self):
+        user = self.request.user
+        role = user.profile.role
+        
+        if role == "admin":
+            queryset = Resolution.objects.all()
+        if role == "agent":
+            # usamos el campo ticket que tenemos como FK para acceder al campo
+            # de la tabla relacionada(Ticket) ; assigned_agent
+            queryset = Resolution.objects.filter(ticket__assigned_agent=user).select_related("ticket", "author")
+        return queryset

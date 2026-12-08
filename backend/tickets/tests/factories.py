@@ -53,7 +53,7 @@ class CategoryFactory(DjangoModelFactory):
 class TicketFactory(DjangoModelFactory):
     class Meta:
         model = Ticket
-    assigned_agent = factory.SubFactory(AgentFactory)
+    assigned_agent = None
     title = factory.Faker('sentence', nb_words=6, locale='es_ES')
     description = factory.Faker('paragraph', locale='es_ES')
     category = factory.SubFactory(CategoryFactory)
