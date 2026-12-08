@@ -57,6 +57,7 @@ Algunas elecciones de diseño que vale la pena explicar, no solo mostrar:
 - **La IA nunca puede tumbar la creación de un ticket.** La llamada a Gemini está aislada en su propia capa de manejo de errores (tipo de excepción propio, timeout, validación de la respuesta) — si falla, se registra el error y el ticket se crea de todas formas, sin sugerencia.
 - **Los `on_delete` de cada relación se eligieron caso por caso**, no por defecto: `PROTECT` donde se protege un historial (no perder los tickets de un cliente si su cuenta se borra), `CASCADE` donde el registro hijo no tiene sentido sin su padre (un comentario sin su ticket), `SET_NULL` donde la relación es opcional (un ticket sin agente asignado vuelve a quedar "sin asignar", no se bloquea ni se borra nada).
 - **Asignación de tickets**, los tickets se crean sin agente asignado. Solo el rol admin puede asignar un ticket a un agente específico. Los agentes no pueden auto-asignarse tickets ni ver tickets que no les fueron asignados.
+- **Notas de Resolucion**, los tickets pueden ser resueltos acompañados de notas resolutivas para su explicacion o gestion posterior.
 
 ---
 
