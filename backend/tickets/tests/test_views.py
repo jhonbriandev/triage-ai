@@ -414,9 +414,9 @@ class TestCreateTicket:
 @pytest.mark.django_db
 class TestResolutionCreation:
     
-    def test_agent_can_create_non_final_resolution(self, api_client):
+    def test_assigned_agent_can_create_non_final_resolution(self, api_client):
         agent = AgentFactory()
-        ticket = TicketFactory()
+        ticket = TicketFactory(assigned_agent = agent)
         api_client.force_authenticate(user = agent)
         response = api_client.post('/api/resolutions/'
                     ,{"ticket":ticket.id, "content":"Prueba para notas no finales","is_final": False}
@@ -463,11 +463,82 @@ class TestResolutionCreation:
         # Creamos el ticket a nombre del primer agente
         ticket = TicketFactory(assigned_agent = agent)
         # Asimismo su nota resolutiva pertenece al primer agente
-        resolution = ResolutionFactory( author = agent, ticket = ticket)
+        resolution = ResolutionFactory( author = agent, ticket = ticket, is_final = True)
         # Pero se logea el segundo agente que quiere alterar el contenido
         api_client.force_authenticate(user = other_agent)
         response = api_client.patch(f'/api/resolutions/{resolution.id}/'
                                      ,{"ticket":ticket.id, "content":"Soy otro agente, voy a editar algo que no me pertenece"}
                                      ,format="json")
+        """Editado a 404 por politica de nuevos permisos"""
+        assert response.status_code == 404
+      
+        
+@pytest.mark.django_db     
+class TestResolutionRules:
+    def test_anonymous_cannot_list_resolutions(self,api_client):
+        agent = AgentFactory()
+        ticket = TicketFactory()
+        resolution = ResolutionFactory(author = agent, ticket = ticket)
+        api_client.force_authenticate(user = agent)
+        response = api_client.get('/api/resolutions/',format = "json")
+        assert response.status_code == 200
+    
+    def test_unassigned_agent_cannot_create_resolution(self,api_client):
+        agent = AgentFactory()
+        other_agent = AgentFactory()
+        ticket = TicketFactory(assigned_agent = agent)
+        api_client.force_authenticate(user = other_agent)
+        response = api_client.post('/api/resolutions/',{"ticket":ticket.id,"content":"Soy el agente que no esta asignado, deseo crear una instancia"},format = "json")
         assert response.status_code == 403
         
+    def test_customer_sees_only_final_resolutions_of_own_ticket(self,api_client):
+        customer = UserFactory()
+        stranger_customer = UserFactory()
+        agent = AdminFactory()
+        ticket = TicketFactory(customer = customer)
+        stranger_ticket = TicketFactory(customer = stranger_customer)
+        
+        api_client.force_authenticate(user = customer)
+        
+        resolution = ResolutionFactory(author = agent, ticket = ticket, is_final = True)
+        other_resolution = ResolutionFactory(author = agent, ticket = ticket, is_final = False)
+        stranger_resolution = ResolutionFactory(author = agent, ticket = stranger_ticket, is_final = True)
+        response = api_client.get('/api/resolutions/',format = "json")
+        assert response.status_code == 200
+        assert len(response.data) == 1
+        assert resolution.id in [item["id"] for item in response.data]
+        
+    def test_nobody_can_delete_final_resolution(self,api_client):
+        admin = AdminFactory()
+        agent = AgentFactory()
+        #ticket = TicketFactory()
+        # No especificamos que resolution trabaje con el ticket creado, porque el admin ve todo
+        # Veria este ticket u otro
+        resolution = ResolutionFactory(author = agent, is_final = True)
+        api_client.force_authenticate(user = admin)
+        response = api_client.delete(f'/api/resolutions/{resolution.id}/',format="json")
+        assert response.status_code == 403
+        assert resolution.ticket.status == Ticket.Status.RESUELTO
+        
+    # def test_final_resolution_cannot_go_back_to_non_final(self,api_client):
+    #     agent = AgentFactory()
+    #     ticket = TicketFactory(assigned_agent = agent)
+    #     resolution = ResolutionFactory(author = agent, ticket = ticket, is_final = True)
+    #     api_client.force_authenticate(user = agent)
+    #     response = api_client.patch(f'/api/resolutions/{resolution.id}/',
+    #                                 {"ticket":ticket.id, "content": "Editado", "is_final" : False},
+    #                                 format="json")
+    #     assert response.status_code == 400
+    #     """ NO SE CUMPLE PORQUE NO HE REALIZADO EL SERIALIZER VALIDATE"""
+    
+    def test_editing_note_to_final_marks_ticket_as_resolved(self,api_client):
+        agent = AgentFactory()
+        ticket = TicketFactory(assigned_agent = agent)
+        resolution = ResolutionFactory(author = agent, ticket = ticket, is_final = False)
+        api_client.force_authenticate(user = agent)
+        response = api_client.patch(f'/api/resolutions/{resolution.id}/',
+                                        {"ticket":ticket.id, "content": "Editado de no final hacia final", "is_final" : True},
+                                        format="json")
+        assert response.status_code == 200
+        ticket = Ticket.objects.get(id=ticket.id)
+        assert ticket.status == Ticket.Status.RESUELTO

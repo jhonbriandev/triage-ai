@@ -233,9 +233,11 @@ class ResolutionViewSet(viewsets.ModelViewSet):
         role = user.profile.role
         
         if role == "admin":
-            queryset = Resolution.objects.all()
+            queryset = Resolution.objects.all().select_related("ticket", "author")
         if role == "agent":
             # usamos el campo ticket que tenemos como FK para acceder al campo
             # de la tabla relacionada(Ticket) ; assigned_agent
             queryset = Resolution.objects.filter(ticket__assigned_agent=user).select_related("ticket", "author")
+        if role == "customer":
+            queryset = Resolution.objects.filter(ticket__customer = user, is_final = True)
         return queryset

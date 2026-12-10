@@ -241,3 +241,5 @@ class ResolutionSerializer(serializers.ModelSerializer):
         model = Resolution
         fields = ["id","ticket","author","content","is_final"]
         read_only_fields = ["id","author"]
+    
+     
